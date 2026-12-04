@@ -12,7 +12,9 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(XoriguerActualitza.class);   // actualitzacions sense reinstal·lar
         super.onCreate(savedInstanceState);
+        XoriguerObliga.comprova(this, "gastro");
         // El WebView d'Android no té window.print(): la web crida XoriguerImpressio.imprimeix(títol)
         // i s'obre el diàleg d'impressió del sistema (impressora o «Desa com a PDF»).
         WebView web = getBridge().getWebView();

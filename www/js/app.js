@@ -2,7 +2,7 @@
 'use strict';
 (function (g) {
   const { h, ic, buida, btn, t } = UI;
-  const VERSIO = '3.5';
+  const VERSIO = '3.7';
   const V = (g.V = g.V || {}); // vistes registrades pels fitxers de vistes/
   const MENU = [
     ['Cuina', ['tauler', 'receptes', 'ingredients', 'produccio']],

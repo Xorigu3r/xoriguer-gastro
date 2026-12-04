@@ -1,11 +1,16 @@
 /* Xoriguer Gastro — actualitzacions.
  * Llegeix https://xoriguer.dev/versions/gastro/versio.json (el genera XoriguerMirall/munta.py) i, si hi ha una versió nova:
  *   Windows: baixa l'instal·lador (comprova el sha256) i l'obre; s'instal·la a sobre i les dades no es toquen.
- *   Android: baixa l'APK nova (el navegador del sistema).   Linux i navegador: obre la pàgina de baixades.
- * Sol: un cop cada 20 h, 6 s després d'obrir (es pot desactivar a Ajustos). */
+ *   Android: la part web s'actualitza sense reinstal·lar (xoriguer-actualitza.js, des del 04/12/2026) i XoriguerObliga
+ *            demana l'APK nova quan cal.   Linux i navegador: obre la pàgina de baixades.
+ * Sol: cada cop que s'obre l'app i en tornar-hi al cap d'1 h (abans, un cop cada 20 h; es pot desactivar a Ajustos).
+ * Si xoriguer.dev no respon (bloqueig de LaLiga a les IP de Cloudflare), llegeix el mirall de GitHub Pages. */
 'use strict';
 (function (g) {
   const URL_VERSIO = 'https://xoriguer.dev/versions/gastro/versio.json';
+  const MIRALL = 'https://xorigu3r.github.io/versions/gastro/versio.json';
+  const X = () => (g.XActualitza && g.XActualitza.natiu ? g.XActualitza : null);   // app d'Android
+  let mirant = false, darrera = 0;
   const PAGINA = 'https://xoriguer.dev/#p-gastro';
   const CLAU = 'xg-actualitza';
   const { t } = UI;
@@ -20,9 +25,16 @@
   const desa = (o) => { try { localStorage.setItem(CLAU, JSON.stringify({ ...llegeix(), ...o })); } catch { /* res */ } };
 
   async function consulta() {
-    const r = await fetch(URL_VERSIO + '?t=' + Date.now(), { cache: 'no-store' });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    return r.json();
+    let err;
+    for (const u of [URL_VERSIO, MIRALL]) {
+      const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 8000);
+      try {
+        const r = await fetch(u + '?t=' + Date.now(), { cache: 'no-store', signal: ac.signal });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return await r.json();
+      } catch (e) { err = e; } finally { clearTimeout(tm); }
+    }
+    throw err;
   }
 
   /** Instal·la la versió `v` segons la plataforma. */
@@ -46,6 +58,12 @@
     set auto(v) { desa({ auto: !!v }); },
     /** Comprova. manual = l'usuari ha premut el botó (diu sempre alguna cosa). Torna {nova, v} o null si error. */
     async busca(manual = false) {
+      const x = X();
+      if (x) {   // app d'Android: ho fa xoriguer-actualitza.js (diàleg propi); msg = el que diu, per a Ajustos
+        let msg = '';
+        await x.comprova(manual, (s) => { if (s) msg = s; });
+        return { nova: false, v: {}, msg };
+      }
       let v;
       try { v = await consulta(); } catch (e) {
         if (manual) UI.toast(t('No s\'ha pogut comprovar (sense connexió?)'), { tipus: 'av' });
@@ -61,11 +79,18 @@
       return { nova, v };
     },
     instal_la,
-    /** Comprovació automàtica (com a molt un cop cada 20 h). */
+    /** Comprovació automàtica: en obrir l'app i, en tornar-hi, si fa més d'una hora que no s'ha mirat. */
     inicia() {
+      const x = X();
+      if (x) { x.inicia({ app: 'gastro', versio: App.VERSIO }); return; }   // Android: també mira en tornar-hi
       if (!this.auto || Store.plataforma === 'web') return;
-      if (Date.now() - (llegeix().ultima || 0) < 20 * 3600 * 1000) return;
-      setTimeout(() => this.busca(false), 6000);
+      const mira = () => {
+        if (mirant || Date.now() - darrera < 3600e3) return;
+        darrera = Date.now(); mirant = true;
+        this.busca(false).finally(() => { mirant = false; });
+      };
+      setTimeout(mira, 6000);
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') mira(); });
     },
   };
   g.Actualitza = Actualitza;

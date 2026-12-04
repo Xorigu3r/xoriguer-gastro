@@ -60,7 +60,7 @@
         bAct.disabled = true; estatAct.textContent = t('Buscant…');
         const r = await Actualitza.busca(true);
         bAct.disabled = false;
-        estatAct.textContent = !r ? t('No s\'ha pogut comprovar (sense connexió?)') : r.nova ? t('Versió nova: {v}', { v: r.v.versio }) : t('Ja tens la versió més nova.');
+        estatAct.textContent = !r ? t('No s\'ha pogut comprovar (sense connexió?)') : r.msg ? r.msg : r.nova ? t('Versió nova: {v}', { v: r.v.versio }) : t('Ja tens la versió més nova.');
         if (r && r.nova) estatAct.after(btn(t('Actualitzar a la {v}', { v: r.v.versio }), () => Actualitza.instal_la(r.v), 'pri', 'baixa'));
       }, 'pri', 'desfer');
       el.append(h('div.targeta', { style: { marginTop: '14px' } }, h('h3', ic('baixa'), t('Actualitzacions')),
